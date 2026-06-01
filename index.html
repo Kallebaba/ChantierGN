@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F6E56" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ChantierGN" />
+  <meta name="description" content="Gestion de chantier pour la Guinée — suivi, équipe, blocages" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏗️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <title>ChantierGN</title>
+  <style>
+    :root {
+      --green-dark: #0A4A38;
+      --green-mid: #0F6E56;
+      --green-bright: #1D9E75;
+      --green-light: #5DCAA5;
+      --green-pale: #E1F5EE;
+      --amber: #EF9F27;
+      --amber-pale: #FAEEDA;
+      --amber-dark: #854F0B;
+      --red: #E24B4A;
+      --red-pale: #FCEBEB;
+      --red-dark: #A32D2D;
+      --blue-pale: #E6F1FB;
+      --blue-dark: #185FA5;
+      --ink: #0E1A16;
+      --ink-mid: #2C4A3E;
+      --ink-light: #5A7A70;
+      --surface: #F4FAF7;
+      --surface-2: #FFFFFF;
+      --border: rgba(15,110,86,0.15);
+      --border-strong: rgba(15,110,86,0.3);
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+      --radius: 10px;
+      --radius-lg: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--sans);
+      background: var(--surface);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      max-width: 430px;
+      margin: 0 auto;
+    }
+    #app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* HEADER */
+    .header {
+      background: var(--green-dark);
+      padding: 14px 16px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-shrink: 0;
+    }
+    .header-left .app-name {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 500;
+      color: #fff;
+      letter-spacing: -0.02em;
+    }
+    .header-left .chantier-name {
+      font-size: 12px;
+      color: var(--green-light);
+      margin-top: 1px;
+      font-family: var(--mono);
+    }
+    .header-right { display: flex; gap: 8px; align-items: center; }
+    .hbadge {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(93,202,165,0.2);
+      color: var(--green-light);
+      border: 0.5px solid rgba(93,202,165,0.4);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .offline-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green-light);
+    }
+
+    /* NAV */
+    .bottom-nav {
+      background: var(--green-dark);
+      display: flex;
+      flex-shrink: 0;
+      border-top: 0.5px solid rgba(255,255,255,0.08);
+    }
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 4px 12px;
+      cursor: pointer;
+      color: var(--green-light);
+      opacity: 0.5;
+      transition: opacity 0.15s;
+      user-select: none;
+    }
+    .nav-item.active { opacity: 1; }
+    .nav-item svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-label { font-size: 10px; font-family: var(--mono); margin-top: 3px; }
+    .nav-badge { background: var(--red); color: #fff; font-size: 9px; font-weight: 600; width: 14px; height: 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: absolute; top: 8px; right: calc(50% - 18px); font-family: var(--mono); }
+
+    /* SCROLL CONTENT */
+    .page-content { flex: 1; overflow-y: auto; padding: 14px; display: none; }
+    .page-content.active { display: block; }
+
+    /* CARDS */
+    .card {
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-light);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    /* METRICS */
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .metric-box {
+      background: var(--surface-2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .metric-box.highlight { background: var(--green-pale); border-color: rgba(29,158,117,0.3); }
+    .metric-box.danger { background: var(--red-pale); border-color: rgba(226,75,74,0.3); }
+    .m-label { font-size: 11px; color: var(--ink-light); font-family: var(--mono); margin-bottom: 4px; }
+    .m-value { font-size: 26px; font-weight: 600; color: var(--ink); font-family: var(--mono); }
+    .m-value.green { color: var(--green-mid); }
+    .m-value.red { color: var(--red-dark); }
+    .m-sub { font-size: 11px; color: var(--ink-light); margin-top: 2px; }
+
+    /* PHASES */
+    .phase-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+    .phase-row:last-child { border-bottom: none; }
+    .phase-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .phase-lbl { font-size: 13px; flex: 1; }
+    .phase-bar { flex: 1.5; height: 4px; background: var(--surface); border-radius: 4px; overflow: hidden; border: 0.5px solid var(--border); }
+    .phase-fill { height: 100%; border-radius: 4px; }
+    .phase-pct { font-family: var(--mono); font-size: 12px; color: var(--ink-light); min-width: 32px; text-align: right; }
+
+    /* TASKS */
+    .task-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); cursor: pointer; }
+    .task-item:last-child { border-bottom: none; }
+    .task-cb { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--border-strong); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+    .task-cb.checked { background: var(--green-bright); border-color: var(--green-bright); }
+    .task-cb.checked svg { stroke: #fff; }
+    .task-cb svg { width: 12px; height: 12px; stroke: transparent; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .task-lbl { font-size: 13px; flex: 1; }
+    .task-lbl.done { color: var(--ink-light); text-decoration: line-through; }
+    .task-cat { font-size: 10px; font-family: var(--mono); padding: 2px 6px; border-radius: 4px; }
+    .cat-terrain { background: var(--green-pale); color: var(--green-mid); }
+    .cat-admin { background: var(--blue-pale); color: var(--blue-dark); }
+    .cat-etude { background: #EEEDFE; color: #3C3489; }
+
+    /* FAB */
+    .fab {
+      background: var(--green-bright);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 13px 20px;
+      font-size: 14px;
+      font-family: var(--sans);
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 4px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .fab:active { transform: scale(0.97); background: var(--green-mid); }
+    .fab svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* TEAM */
+    .team-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .team-row:last-child { border-bottom: none; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; font-family: var(--mono); flex-shrink: 0; }
+    .av-g { background: var(--green-pale); color: var(--green-mid); }
+    .av-b { background: var(--blue-pale); color: var(--blue-dark); }
+    .av-a { background: var(--amber-pale); color: var(--amber-dark); }
+    .team-info { flex: 1; }
+    .team-name { font-size: 13px; font-weight: 500; }
+    .team-role { font-size: 11px; color: var(--ink-light); font-family: var(--mono); }
+    .presence-toggle {
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .pt-present { background: var(--green-pale); color: var(--green-mid); }
+    .pt-absent { background: var(--red-pale); color: var(--red-dark); }
+
+    /* ALERTS */
+    .alert-card { border-left: 3px solid; border-radius: 0 var(--radius) var(--radius) 0; padding: 12px; margin-bottom: 10px; }
+    .alert-card.appro { background: var(--amber-pale); border-color: var(--amber); }
+    .alert-card.edg { background: var(--red-pale); border-color: var(--red); }
+    .alert-card.effectif { background: var(--blue-pale); border-color: #85B7EB; }
+    .alert-tag { font-size: 10px; font-family: var(--mono); font-weight: 500; margin-bottom: 4px; }
+    .alert-tag.appro { color: var(--amber-dark); }
+    .alert-tag.edg { color: var(--red-dark); }
+    .alert-tag.effectif { color: var(--blue-dark); }
+    .alert-text { font-size: 13px; line-height: 1.45; }
+    .alert-days { font-size: 11px; font-family: var(--mono); color: var(--ink-light); margin-top: 4px; }
+
+    /* SECTION HEADER */
+    .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sec-title { font-size: 16px; font-weight: 600; }
+    .sec-badge { font-size: 11px; font-family: var(--mono); background: var(--green-pale); color: var(--green-mid); padding: 3px 8px; border-radius: 4px; }
+
+    /* ADD TASK FORM */
+    .add-form { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 14px; margin-bottom: 12px; display: none; }
+    .add-form.open { display: block; }
+    .form-row { margin-bottom: 10px; }
+    .form-row label { font-size: 11px; font-family: var(--mono); color: var(--ink-light); display: block; margin-bottom: 4px; }
+    .form-row input, .form-row select {
+      width: 100%;
+      background: var(--surface);
+      border: 0.5px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      font-size: 14px;
+      font-family: var(--sans);
+      color: var(--ink);
+      outline: none;
+    }
+    .form-row input:focus, .form-row select:focus { border-color: var(--green-bright); }
+    .form-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-cancel { background: var(--surface); border: 0.5px solid var(--border-strong); border-radius: 50px; padding: 10px; font-size: 13px; cursor: pointer; color: var(--ink-light); font-family: var(--sans); }
+    .btn-save { background: var(--green-bright); border: none; border-radius: 50px; padding: 10px; font-size: 13px; cursor: pointer; color: #fff; font-weight: 500; font-family: var(--sans); }
+
+    /* WEEK PLANNING */
+    .week-grid { display: grid; grid-template-columns: 70px repeat(5, 1fr); gap: 4px; font-size: 11px; }
+    .wg-head { font-family: var(--mono); color: var(--ink-light); text-align: center; padding: 4px 2px; }
+    .wg-row-label { font-family: var(--mono); color: var(--ink-light); display: flex; align-items: center; padding: 4px 0; }
+    .wg-slot { border-radius: 5px; padding: 4px 2px; text-align: center; font-size: 10px; font-family: var(--mono); }
+    .ws-terrain { background: var(--green-pale); color: var(--green-mid); }
+    .ws-admin { background: var(--blue-pale); color: var(--blue-dark); }
+    .ws-reunion { background: var(--amber-pale); color: var(--amber-dark); }
+    .ws-etude { background: #EEEDFE; color: #3C3489; }
+    .ws-empty { background: var(--surface); color: transparent; }
+
+    /* SCROLL */
+    .page-content::-webkit-scrollbar { width: 3px; }
+    .page-content::-webkit-scrollbar-track { background: transparent; }
+    .page-content::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+    /* PROGRESS RING */
+    .ring-wrap { display: flex; justify-content: center; margin: 4px 0 12px; }
+    svg.ring { transform: rotate(-90deg); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="app-name">ChantierGN</div>
+      <div class="chantier-name" id="chantierLabel">Villa Coyah R+1 — S23</div>
+    </div>
+    <div class="header-right">
+      <div class="hbadge">Hors-ligne ✓</div>
+      <div class="offline-dot"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="page-content active" id="page-dashboard">
+    <div class="metric-grid">
+      <div class="metric-box highlight">
+        <div class="m-label">Avancement</div>
+        <div class="m-value green" id="m-avancement">62%</div>
+        <div class="m-sub">global chantier</div>
+      </div>
+      <div class="metric-box danger">
+        <div class="m-label">Blocages</div>
+        <div class="m-value red" id="m-blocages">3</div>
+        <div class="m-sub">actifs</div>
+      </div>
+      <div class="metric-box">
+        <div class="m-label">Présences</div>
+        <div class="m-value" id="m-presences">8/10</div>
+        <div class="m-sub">aujourd'hui</div>
+      </div>
+      <div class="metric-box">
+        <div class="m-label">Tâches S23</div>
+        <div class="m-value" id="m-taches">5/12</div>
+        <div class="m-sub">complétées</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Avancement par phase</div>
+      <div id="phases-list">
+        <div class="phase-row">
+          <div class="phase-dot" style="background:#639922"></div>
+          <div class="phase-lbl">Terrassement & fondations</div>
+          <div class="phase-bar"><div class="phase-fill" style="width:100%;background:#639922"></div></div>
+          <div class="phase-pct">100%</div>
+        </div>
+        <div class="phase-row">
+          <div class="phase-dot" style="background:#639922"></div>
+          <div class="phase-lbl">Structure béton armé</div>
+          <div class="phase-bar"><div class="phase-fill" style="width:75%;background:#639922"></div></div>
+          <div class="phase-pct">75%</div>
+        </div>
+        <div class="phase-row">
+          <div class="phase-dot" style="background:#BA7517"></div>
+          <div class="phase-lbl">Maçonnerie & élévation</div>
+          <div class="phase-bar"><div class="phase-fill" style="width:40%;background:#BA7517"></div></div>
+          <div class="phase-pct">40%</div>
+        </div>
+        <div class="phase-row">
+          <div class="phase-dot" style="background:#E24B4A"></div>
+          <div class="phase-lbl">Couverture & étanchéité</div>
+          <div class="phase-bar"><div class="phase-fill" style="width:10%;background:#E24B4A"></div></div>
+          <div class="phase-pct">10%</div>
+        </div>
+        <div class="phase-row">
+          <div class="phase-dot" style="background:#E24B4A"></div>
+          <div class="phase-lbl">Finitions & revêtements</div>
+          <div class="phase-bar"><div class="phase-fill" style="width:0%;background:#E24B4A"></div></div>
+          <div class="phase-pct">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Planning de la semaine</div>
+      <div class="week-grid">
+        <div class="wg-head"></div>
+        <div class="wg-head">Lun</div>
+        <div class="wg-head">Mar</div>
+        <div class="wg-head">Mer</div>
+        <div class="wg-head">Jeu</div>
+        <div class="wg-head">Ven</div>
+        <div class="wg-row-label">Matin</div>
+        <div class="wg-slot ws-terrain">Terrain</div>
+        <div class="wg-slot ws-terrain">Terrain</div>
+        <div class="wg-slot ws-terrain">Terrain</div>
+        <div class="wg-slot ws-terrain">Terrain</div>
+        <div class="wg-slot ws-terrain">Terrain</div>
+        <div class="wg-row-label">Après-m.</div>
+        <div class="wg-slot ws-reunion">Réunion</div>
+        <div class="wg-slot ws-etude">Études</div>
+        <div class="wg-slot ws-reunion">Point S</div>
+        <div class="wg-slot ws-admin">Appros</div>
+        <div class="wg-slot ws-admin">Rapport</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TACHES -->
+  <div class="page-content" id="page-taches">
+    <div class="sec-head">
+      <div class="sec-title">Tâches</div>
+      <div class="sec-badge" id="taches-badge">5 / 12</div>
+    </div>
+
+    <div class="add-form" id="addForm">
+      <div class="form-row">
+        <label>Nom de la tâche</label>
+        <input type="text" id="newTaskName" placeholder="Ex: Vérifier coffrage P4..." />
+      </div>
+      <div class="form-row">
+        <label>Catégorie</label>
+        <select id="newTaskCat">
+          <option value="terrain">Terrain</option>
+          <option value="admin">Admin</option>
+          <option value="etude">Études</option>
+        </select>
+      </div>
+      <div class="form-btns">
+        <button class="btn-cancel" onclick="closeForm()">Annuler</button>
+        <button class="btn-save" onclick="addTask()">Enregistrer</button>
+      </div>
+    </div>
+
+    <div class="card" id="tasks-container"></div>
+    <button class="fab" onclick="openForm()">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Ajouter une tâche
+    </button>
+  </div>
+
+  <!-- EQUIPE -->
+  <div class="page-content" id="page-equipe">
+    <div class="sec-head">
+      <div class="sec-title">Équipe</div>
+      <div class="sec-badge" id="equipe-badge">8 présents</div>
+    </div>
+
+    <div class="card" id="team-container"></div>
+
+    <button class="fab" onclick="exportPresence()">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exporter rapport de présence
+    </button>
+  </div>
+
+  <!-- ALERTES -->
+  <div class="page-content" id="page-alertes">
+    <div class="sec-head">
+      <div class="sec-title">Alertes & blocages</div>
+      <div class="sec-badge" id="alertes-badge">3 actifs</div>
+    </div>
+
+    <div id="alertes-container">
+      <div class="alert-card appro">
+        <div class="alert-tag appro">APPROVISIONNEMENT</div>
+        <div class="alert-text">Livraison ciment CIMAF Guinée non confirmée — prévue lun. 02/06</div>
+        <div class="alert-days">Ouvert depuis 2 jours · Seuil 72h dans 1 jour</div>
+      </div>
+      <div class="alert-card edg">
+        <div class="alert-tag edg">COUPURE EDG</div>
+        <div class="alert-text">Bétonnage coffrage piliers bloqué depuis mercredi — groupe électrogène requis</div>
+        <div class="alert-days">Ouvert depuis 4 jours · Seuil 72h dépassé</div>
+      </div>
+      <div class="alert-card effectif">
+        <div class="alert-tag effectif">EFFECTIF</div>
+        <div class="alert-text">2 maçons absents — impact direct sur avancement maçonnerie (40%)</div>
+        <div class="alert-days">Ouvert depuis 1 jour · Surveiller</div>
+      </div>
+    </div>
+
+    <button class="fab" onclick="addAlert()">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Signaler un nouveau blocage
+    </button>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item active" onclick="switchPage('dashboard',this)" style="position:relative">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="nav-label">Tableau</span>
+    </div>
+    <div class="nav-item" onclick="switchPage('taches',this)" style="position:relative">
+      <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span class="nav-label">Tâches</span>
+    </div>
+    <div class="nav-item" onclick="switchPage('equipe',this)" style="position:relative">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="nav-label">Équipe</span>
+    </div>
+    <div class="nav-item" onclick="switchPage('alertes',this)" style="position:relative">
+      <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span class="nav-label">Alertes</span>
+      <div class="nav-badge" id="alert-badge-nav">3</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TASKS_KEY = 'cgn_tasks';
+const TEAM_KEY = 'cgn_team';
+
+const defaultTasks = [
+  {id:1, name:'Point terrain matin', cat:'terrain', done:true},
+  {id:2, name:'Réunion lancement semaine', cat:'terrain', done:true},
+  {id:3, name:'Appel fournisseur CIMAF', cat:'admin', done:false},
+  {id:4, name:'Vérif coffrage piliers P3', cat:'terrain', done:false},
+  {id:5, name:'Mise à jour planning S23', cat:'etude', done:false},
+  {id:6, name:'Suivi ferraillage niveau 2', cat:'terrain', done:false},
+  {id:7, name:'Commande gravier Matoto', cat:'admin', done:true},
+  {id:8, name:'PV hebdomadaire maître ouvrage', cat:'admin', done:false},
+  {id:9, name:'Calcul quantités béton R+1', cat:'etude', done:false},
+  {id:10, name:'Réception livraison sable', cat:'terrain', done:true},
+  {id:11, name:'Fiche de paie ouvriers', cat:'admin', done:false},
+  {id:12, name:'Photo avancement façade nord', cat:'terrain', done:true},
+];
+
+const defaultTeam = [
+  {id:1, name:'Alpha Mamadou', role:'Chef de chantier', initials:'AM', color:'av-g', present:true},
+  {id:2, name:'Ibrahima Baldé', role:'Maçon', initials:'IB', color:'av-b', present:false},
+  {id:3, name:'Mamadou Mouctar', role:'Ferrailleur', initials:'MM', color:'av-a', present:true},
+  {id:4, name:'Ousmane Sylla', role:'Manœuvre', initials:'OS', color:'av-g', present:true},
+  {id:5, name:'Kadiatou Diallo', role:'Manœuvre', initials:'KD', color:'av-b', present:false},
+  {id:6, name:'Sékou Camara', role:'Maçon', initials:'SC', color:'av-a', present:true},
+  {id:7, name:'Fatoumata Bah', role:'Manœuvre', initials:'FB', color:'av-g', present:true},
+  {id:8, name:'Mohamed Traoré', role:'Coffreur', initials:'MT', color:'av-b', present:true},
+  {id:9, name:'Aissatou Diallo', role:'Manœuvre', initials:'AD', color:'av-a', present:true},
+  {id:10, name:'Boubacar Barry', role:'Électricien', initials:'BB', color:'av-g', present:true},
+];
+
+function loadTasks() {
+  try { return JSON.parse(localStorage.getItem(TASKS_KEY)) || defaultTasks; } catch(e) { return defaultTasks; }
+}
+function saveTasks(t) { try { localStorage.setItem(TASKS_KEY, JSON.stringify(t)); } catch(e) {} }
+function loadTeam() {
+  try { return JSON.parse(localStorage.getItem(TEAM_KEY)) || defaultTeam; } catch(e) { return defaultTeam; }
+}
+function saveTeam(t) { try { localStorage.setItem(TEAM_KEY, JSON.stringify(t)); } catch(e) {} }
+
+function catLabel(c) {
+  return {terrain:'terrain',admin:'admin',etude:'études'}[c]||c;
+}
+function catClass(c) {
+  return {terrain:'cat-terrain',admin:'cat-admin',etude:'cat-etude'}[c]||'cat-admin';
+}
+
+function renderTasks() {
+  const tasks = loadTasks();
+  const done = tasks.filter(t=>t.done).length;
+  document.getElementById('taches-badge').textContent = done+' / '+tasks.length;
+  document.getElementById('m-taches').textContent = done+'/'+tasks.length;
+  const c = document.getElementById('tasks-container');
+  c.innerHTML = tasks.map(t=>`
+    <div class="task-item" onclick="toggleTask(${t.id})">
+      <div class="task-cb ${t.done?'checked':''}">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="task-lbl ${t.done?'done':''}">${t.name}</div>
+      <span class="task-cat ${catClass(t.cat)}">${catLabel(t.cat)}</span>
+    </div>
+  `).join('');
+}
+
+function toggleTask(id) {
+  const tasks = loadTasks();
+  const t = tasks.find(x=>x.id===id);
+  if(t) t.done = !t.done;
+  saveTasks(tasks);
+  renderTasks();
+}
+
+function openForm() {
+  document.getElementById('addForm').classList.add('open');
+  document.getElementById('newTaskName').focus();
+}
+function closeForm() {
+  document.getElementById('addForm').classList.remove('open');
+  document.getElementById('newTaskName').value='';
+}
+function addTask() {
+  const name = document.getElementById('newTaskName').value.trim();
+  if(!name) return;
+  const cat = document.getElementById('newTaskCat').value;
+  const tasks = loadTasks();
+  tasks.push({id: Date.now(), name, cat, done:false});
+  saveTasks(tasks);
+  closeForm();
+  renderTasks();
+}
+
+function renderTeam() {
+  const team = loadTeam();
+  const present = team.filter(t=>t.present).length;
+  document.getElementById('equipe-badge').textContent = present+' présents';
+  document.getElementById('m-presences').textContent = present+'/'+team.length;
+  document.getElementById('team-container').innerHTML = team.map(m=>`
+    <div class="team-row">
+      <div class="avatar ${m.color}">${m.initials}</div>
+      <div class="team-info">
+        <div class="team-name">${m.name}</div>
+        <div class="team-role">${m.role}</div>
+      </div>
+      <button class="presence-toggle ${m.present?'pt-present':'pt-absent'}" onclick="togglePresence(${m.id},event)">
+        ${m.present?'Présent':'Absent'}
+      </button>
+    </div>
+  `).join('');
+}
+
+function togglePresence(id, e) {
+  e.stopPropagation();
+  const team = loadTeam();
+  const m = team.find(x=>x.id===id);
+  if(m) m.present = !m.present;
+  saveTeam(team);
+  renderTeam();
+}
+
+function exportPresence() {
+  const team = loadTeam();
+  const date = new Date().toLocaleDateString('fr-FR');
+  let txt = 'RAPPORT DE PRÉSENCE — ChantierGN\n';
+  txt += 'Villa Coyah R+1 — '+date+'\n';
+  txt += '─'.repeat(40)+'\n';
+  team.forEach(m=>{
+    txt += (m.present?'[P] ':'[A] ')+m.name+' — '+m.role+'\n';
+  });
+  txt += '─'.repeat(40)+'\n';
+  txt += 'Présents: '+team.filter(t=>t.present).length+'/'+team.length;
+  const blob = new Blob([txt], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'presence_'+date.replace(/\//g,'-')+'.txt';
+  a.click();
+}
+
+function addAlert() {
+  const type = prompt('Type de blocage (appro/edg/effectif) :');
+  const text = prompt('Description du blocage :');
+  if(!type||!text) return;
+  const types = ['appro','edg','effectif'];
+  const t = types.includes(type.toLowerCase()) ? type.toLowerCase() : 'appro';
+  const labels = {appro:'APPROVISIONNEMENT',edg:'COUPURE EDG',effectif:'EFFECTIF'};
+  const div = document.createElement('div');
+  div.className='alert-card '+t;
+  div.innerHTML=`<div class="alert-tag ${t}">${labels[t]||t.toUpperCase()}</div><div class="alert-text">${text}</div><div class="alert-days">Ouvert aujourd'hui · Seuil 72h dans 3 jours</div>`;
+  document.getElementById('alertes-container').prepend(div);
+  const n = document.querySelectorAll('.alert-card').length;
+  document.getElementById('alertes-badge').textContent = n+' actifs';
+  document.getElementById('alert-badge-nav').textContent = n;
+}
+
+function switchPage(name, el) {
+  document.querySelectorAll('.page-content').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+renderTasks();
+renderTeam();
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
